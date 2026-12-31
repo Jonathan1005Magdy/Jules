@@ -1,5 +1,8 @@
 # 🎄 Wish Book
 
+**Live permanent site:** https://jules.vercel.app
+**Source:** https://github.com/Jonathan1005Magdy/Jules (Vercel project `jules`, auto-deploys on push to `main`)
+
 A Christmas wish book that fills your stocking with tailored gift ideas.
 You write **something you would love to do or achieve this year**, add interests
 (and optionally a public profile link you choose to paste), and the book suggests
@@ -35,6 +38,12 @@ npm run dev            # Vite on http://localhost:5173 (proxies /api to the API)
 
 Open http://localhost:5173 — submit a wish and it will appear on the Wish Wall,
 persisted in Neon. Refresh and it is still there.
+
+## Permanent deployment (Vercel)
+
+Production runs on Vercel as serverless functions (`api/wishes.ts`, `api/health.ts`)
+backed by Neon via the encrypted `DATABASE_URL` project env var. Every push to
+`main` on GitHub triggers a new production deployment at https://jules.vercel.app.
 
 ## Build
 
