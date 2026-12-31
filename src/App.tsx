@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type Gift = { id: string; title: string; why: string; price_hint: string; category: string }
 type Wish = {
@@ -7,14 +7,15 @@ type Wish = {
   budget: string; vibe: string; created_at: string; gifts: Gift[]
 }
 
-const INTERESTS = ['Running', 'Music', 'Art', 'Coding', 'Books', 'Travel', 'Cooking', 'Gaming', 'Photography', 'Gardening', 'Learning', 'Fitness']
-const FLAKES = Array.from({ length: 42 }, (_, i) => ({
+const FLAKES = Array.from({ length: 48 }, (_, i) => ({
   left: (i * 23.7) % 100,
   delay: (i * 1.37) % 12,
   duration: 9 + (i % 7) * 2.2,
   size: 10 + (i % 5) * 5,
   char: i % 3 === 0 ? '❄' : '•',
 }))
+
+const LIGHTS = ['#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#ffd166', '#ef476f', '#06d6a0', '#118ab2']
 
 export default function App() {
   const [wishes, setWishes] = useState<Wish[]>([])
@@ -23,13 +24,9 @@ export default function App() {
 
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
-  const [profileUrl, setProfileUrl] = useState('')
-  const [budget, setBudget] = useState('Any')
-  const [vibe, setVibe] = useState('Cozy')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [justAddedId, setJustAddedId] = useState('')
+  const [saved, setSaved] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -40,7 +37,7 @@ export default function App() {
       setWishes(data)
       setDbError('')
     } catch (e) {
-      setDbError(e instanceof Error ? e.message : 'Could not reach the Wish Book server. Is the API running on port 8787?')
+      setDbError(e instanceof Error ? e.message : 'Could not load the Wish Book right now.')
     } finally {
       setLoading(false)
     }
@@ -48,20 +45,16 @@ export default function App() {
 
   useEffect(() => { load() }, [])
 
-  const stocking = useMemo(() => {
-    const g = wishes.reduce((n, w) => n + (w.gifts?.length ?? 0), 0)
-    return '🧦'.repeat(0) + '🎁'.repeat(Math.min(5, Math.max(1, Math.ceil(g / 3) || 1)))
-  }, [wishes])
-
-  function toggleInterest(i: string) {
-    setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].slice(0, 8)))
-  }
-
   async function submit(ev: React.FormEvent) {
     ev.preventDefault()
     setError('')
+    setSaved(false)
+    if (!name.trim()) {
+      setError('Please write your name — every wish in the book needs a name on it.')
+      return
+    }
     if (!goal.trim()) {
-      setError('Write something you would love to do or achieve this year first — that is the heart of your wish.')
+      setError('Please write something you want to achieve this year — that is the heart of your wish.')
       return
     }
     setSaving(true)
@@ -69,14 +62,17 @@ export default function App() {
       const r = await fetch('/api/wishes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, goal, interests: picked, profileUrl, budget, vibe }),
+        body: JSON.stringify({ name: name.trim(), goal: goal.trim() }),
       })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error ?? 'Could not save your wish.')
       setWishes((w) => [data, ...w])
-      setJustAddedId(data.id)
+      setSaved(true)
+      setName('')
       setGoal('')
-      document.getElementById(`wish-${data.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      setTimeout(() => {
+        document.getElementById(`wish-${data.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 150)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong saving your wish.')
     } finally {
@@ -95,149 +91,104 @@ export default function App() {
         ))}
       </div>
 
-      <div className="wrap">
-        <div className="topbar">
-          <b>🎄 Manus Christmas 2026</b>
-          <span>Wish Book · saved in Neon</span>
-        </div>
+      <div className="lights" aria-hidden="true">
+        {LIGHTS.map((c, i) => (
+          <span key={i} className="bulb" style={{ background: c, boxShadow: `0 0 14px 3px ${c}`, animationDelay: `${i * 0.35}s` }} />
+        ))}
+      </div>
 
+      <div className="wrap">
         <header className="hero">
-          <div className="kicker">Christmas Wish Book</div>
-          <h1>Wish Book</h1>
-          <p>Your stocking is empty. Let&apos;s fix that — tell us what you&apos;d love to do or achieve this year, and we&apos;ll fill it with gift ideas that help you get there.</p>
-          <div className="stocking" aria-hidden="true">🧦</div>
+          <div className="tree" aria-hidden="true">🎄</div>
+          <p className="kicker">✦ Christmas Wish Book ✦</p>
+          <h1>Our Christmas<br />Wish Book</h1>
+          <p className="sub">Settle in by the fire, warm drink in hand —<br />write your name and one thing you&apos;d love<br />to achieve this year.</p>
         </header>
 
-        <div className="grid2">
-          <form className="card" onSubmit={submit}>
-            <label className="field" htmlFor="goal">What would you love to do or achieve this year? *</label>
+        <main className="book">
+          <div className="book-top" aria-hidden="true">
+            <span>🧦</span><span className="book-title">Write your wish</span><span>🕯️</span>
+          </div>
+
+          <form onSubmit={submit} noValidate>
+            <label className="field" htmlFor="name">✏️ Your name</label>
+            <input
+              id="name" type="text" maxLength={60} autoComplete="name"
+              placeholder="e.g. Jonathan"
+              value={name} onChange={(e) => setName(e.target.value)}
+            />
+
+            <label className="field" htmlFor="goal">⭐ Something you want to achieve this year</label>
             <textarea
-              id="goal" rows={3} maxLength={500}
-              placeholder="e.g. Run my first 10k, learn to bake sourdough, save for a trip to Japan, finally learn guitar…"
+              id="goal" rows={4} maxLength={500}
+              placeholder="e.g. Learn to play piano, run my first 10k, save for a trip to Japan, read 24 books, start my own little business…"
               value={goal} onChange={(e) => setGoal(e.target.value)}
             />
-            <div className="hint">{goal.length}/500 characters. Be as specific as you like — the more honest, the better the gifts.</div>
+            <div className="hint">{goal.length}/500 — dream big or keep it small and true. Both belong in this book.</div>
 
-            <label className="field">Your interests</label>
-            <div className="chips">
-              {INTERESTS.map((i) => (
-                <button type="button" key={i} className={`chip${picked.includes(i) ? ' on' : ''}`} onClick={() => toggleInterest(i)}>{i}</button>
-              ))}
-            </div>
-            <div className="hint">Pick up to 8. These tailor your gift ideas.</div>
-
-            <label className="field" htmlFor="profile">Public profile link (optional)</label>
-            <input
-              id="profile" type="url" placeholder="https://instagram.com/you — only if you want to share it"
-              value={profileUrl} onChange={(e) => setProfileUrl(e.target.value)}
-            />
-            <div className="hint">
-              X, TikTok, Instagram, LinkedIn, GitHub and other public profiles only — and only a link you paste yourself.
-              We never claim to have read a profile we cannot access, and we never order gifts for you.
-            </div>
-
-            <div className="row2">
-              <div>
-                <label className="field" htmlFor="budget">Gift budget</label>
-                <select id="budget" value={budget} onChange={(e) => setBudget(e.target.value)}>
-                  <option>Under $50</option>
-                  <option>$50-$150</option>
-                  <option>$150+</option>
-                  <option>Any</option>
-                </select>
+            {error && <div className="error" role="alert">🎄 {error}</div>}
+            {saved && (
+              <div className="note" role="status">
+                🎉 <b>Your wish is in the book!</b> Scroll down to see it hanging with everyone else&apos;s wishes. We even tucked a few cozy gift ideas under it for you.
               </div>
-              <div>
-                <label className="field" htmlFor="vibe">Vibe</label>
-                <select id="vibe" value={vibe} onChange={(e) => setVibe(e.target.value)}>
-                  <option>Cozy</option>
-                  <option>Playful</option>
-                  <option>Elegant</option>
-                  <option>Practical</option>
-                </select>
-              </div>
-            </div>
-
-            <label className="field" htmlFor="name">Your name (optional)</label>
-            <input id="name" type="text" placeholder="Anonymous" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-
-            {error && <div className="error" role="alert">{error}</div>}
-            {justAddedId && !error && (
-              <div className="note">🎉 Your wish is in the book below — your stocking now has gifts in it. No gifts were ordered; these are ideas for you or your Secret Santa.</div>
             )}
 
             <button className="btn" type="submit" disabled={saving}>
-              {saving ? 'Filling your stocking…' : 'Fill My Stocking 🎄'}
+              {saving ? '🕯️ Placing your wish in the book…' : '🎁 Put My Wish in the Book'}
             </button>
+            <p className="tiny">Your name and wish are saved in our Wish Book (Neon database) so everyone can read the wall below.</p>
           </form>
+        </main>
 
-          <div className="card">
-            <h2 style={{ marginTop: 0 }}>How it works</h2>
-            <p style={{ lineHeight: 1.6, fontFamily: 'system-ui, sans-serif', fontSize: 15 }}>
-              <b>1.</b> Write one thing you would love to <i>do or achieve</i> this year — a goal, a trip, a skill, a habit.<br /><br />
-              <b>2.</b> Add interests, and optionally a public profile link <i>you</i> choose to paste.<br /><br />
-              <b>3.</b> We suggest gifts that genuinely help that goal — a running sock for the 10k, a phrasebook for Japan, a coding book for your first website.<br /><br />
-              <b>4.</b> Everything saves to a Neon Postgres database and appears on the wall below.
-            </p>
-            <p className="stocking-fill" aria-label="stocking filling up">{stocking}</p>
-            <p className="hint">{wishes.length} {wishes.length === 1 ? 'wish' : 'wishes'} in the book so far · {wishes.reduce((n, w) => n + (w.gifts?.length ?? 0), 0)} gift ideas suggested</p>
-            <div className="note">
-              Honest by design: we only use what you type here. If a profile link can&apos;t be opened publicly, we won&apos;t pretend we read it — and nothing here places an order.
+        <section aria-label="Wishes">
+          <h2 className="wall-title">🎅 Everyone&apos;s Wishes</h2>
+          <p className="wall-sub">Hung on the wall with love · newest first</p>
+
+          {loading && <p className="status">🕯️ Opening the Wish Book…</p>}
+          {dbError && (
+            <div className="empty">
+              <p className="empty-icon">🧦</p>
+              <b>We couldn&apos;t open the book just now</b>
+              <p className="hint">{dbError}</p>
+              <button className="retry" onClick={load}>Try again</button>
             </div>
-            <h3 style={{ marginBottom: 4 }}>Need inspiration?</h3>
-            <p className="hint" style={{ marginTop: 0 }}>
-              “Learn piano this year” · “Read 24 books” · “Plant a garden” · “Build my first app” · “Travel solo once” · “Get stronger, gently”
-            </p>
-          </div>
-        </div>
+          )}
+          {!loading && !dbError && wishes.length === 0 && (
+            <div className="empty">
+              <p className="empty-icon">🎄</p>
+              <b>The book is waiting for its first wish</b>
+              <p className="hint">Be the first — write your name and what you want to achieve this year above.</p>
+            </div>
+          )}
 
-        <h2 className="wall-title">🎅 The Wish Wall</h2>
-        <p className="wall-sub">Real wishes saved in Neon — newest first. Yours could be next.</p>
-
-        {loading && <p style={{ color: '#fff', textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>Loading the Wish Book…</p>}
-        {dbError && (
-          <div className="card" style={{ textAlign: 'center' }}>
-            <b>Couldn&apos;t load wishes yet.</b>
-            <p className="hint">{dbError}</p>
-            <p className="hint">Start the API with <code>npm run dev:server</code> (needs <code>DATABASE_URL</code> in <code>.env</code>), then refresh.</p>
-            <button className="chip on" onClick={load}>Try again</button>
-          </div>
-        )}
-        {!loading && !dbError && wishes.length === 0 && (
-          <div className="card" style={{ textAlign: 'center' }}>
-            <p style={{ fontSize: 40, margin: '6px 0' }}>🧦</p>
-            <b>The book is empty — be the first wish!</b>
-            <p className="hint">Write what you&apos;d love to do or achieve this year above.</p>
-          </div>
-        )}
-
-        <div className="wishes">
-          {wishes.map((w) => (
-            <article className="wish-card" key={w.id} id={`wish-${w.id}`}>
-              <h3>{w.name}</h3>
-              <p className="goal">“{w.goal}”</p>
-              <div className="meta">
-                {w.vibe} · {w.budget} budget · {new Date(w.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                {w.profile_url && (
-                  <> · <a className="profile-link" href={w.profile_url} target="_blank" rel="noreferrer">Public {w.profile_platform ?? 'profile'} ↗</a></>
+          <div className="wishes">
+            {wishes.map((w) => (
+              <article className="wish-card" key={w.id} id={`wish-${w.id}`}>
+                <div className="pin" aria-hidden="true">📌</div>
+                <h3>{w.name}</h3>
+                <p className="goal">“{w.goal}”</p>
+                <p className="meta">{new Date(w.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                {w.gifts?.length > 0 && (
+                  <div className="gifts">
+                    <p className="gifts-title">🎁 Little ideas to help you get there</p>
+                    {w.gifts.map((g) => (
+                      <div className="gift" key={g.id}>
+                        <b>{g.title}</b> <span className="price">{g.price_hint}</span>
+                        <div className="why">{g.why}</div>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
-              {w.interests?.length > 0 && (
-                <div className="tags">{w.interests.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
-              )}
-              {w.gifts?.map((g) => (
-                <div className="gift" key={g.id}>
-                  <b>🎁 {g.title}</b> <span className="price">{g.price_hint}</span>
-                  <div className="why">{g.why} · <i>{g.category}</i></div>
-                </div>
-              ))}
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
-        <p className="footer">
-          Wish Book · Made with Vite + React + Neon Postgres<br />
-          Gift ideas are suggestions only — nothing is ordered for you, and we never claim to have read a profile that isn&apos;t public.
-        </p>
+        <footer className="footer">
+          <span aria-hidden="true">🎄 🕯️ 🧦 🎄</span><br />
+          Made with love for Christmas · Vite + Neon<br />
+          <span className="footer-small">Gift ideas are sweet suggestions only — nothing is ordered for you.</span>
+        </footer>
       </div>
     </>
   )
