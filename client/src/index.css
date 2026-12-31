@@ -121,8 +121,12 @@
   * {
     @apply border-border outline-ring/50;
   }
+  .font-display {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  }
   body {
     @apply bg-background text-foreground;
+    font-family: "Inter", ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
